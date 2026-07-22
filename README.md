@@ -1,6 +1,6 @@
 # ٱلسَّلَامُ عَلَيْكُمْ, I'm Dawūd 👋🏾
 
-Founder & CTO over at **GO2TECH Africa** / **NoorTech**, full-stack builder, and automation enthusiast based out of Cape Town. I spend my time building web apps, breaking systems just to see how they tick, and clearing my head on local mountain trails. 
+Founder & CTO over at **NoorTech**, full-stack builder, and automation enthusiast based out of Cape Town. I spend my time building web apps, breaking systems just to see how they tick, and clearing my head on local mountain trails. 
 
 ## 🛠️ The Toolkit
 
