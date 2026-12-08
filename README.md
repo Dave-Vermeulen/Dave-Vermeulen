@@ -10,7 +10,7 @@
 -->
 
 <div align="center">
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:38BDF8,50:818CF8,100:A78BFA&height=200&section=header&text=Daw%C5%ABd%20Vermeulen&fontSize=64&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Full-Stack%20Builder%20%26%20Tech%20Lead&descAlignY=60&descSize=18" width="100%" alt="Dawūd Vermeulen — Full-Stack Builder and Tech Lead" />
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:38BDF8,50:818CF8,100:A78BFA&height=200&section=header&text=Daw%C5%ABd%20Vermeulen&fontSize=64&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Full-Stack%20Builder%20%C2%B7%20Tech%20Lead&descAlignY=60&descSize=18" width="100%" alt="Dawūd Vermeulen — Full-Stack Builder and Tech Lead" />
 </div>
 
 <div align="center">
