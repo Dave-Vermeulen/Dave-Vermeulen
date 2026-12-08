@@ -2,8 +2,8 @@ name: Update GitHub Telemetry SVGs
 
 on:
   schedule:
-    - cron: "0 4 * * *" # Auto-updates daily at 04:00 UTC
-  workflow_dispatch: # Lets you trigger it manually anytime
+    - cron: "0 4 * * *" # Runs daily at 04:00 UTC
+  workflow_dispatch: # Allows manual trigger anytime
 
 permissions:
   contents: write
@@ -15,36 +15,177 @@ jobs:
       - name: Checkout profile repository
         uses: actions/checkout@v4
 
-      - name: Checkout github-stats generator
-        uses: actions/checkout@v4
-        with:
-          repository: jstrieb/github-stats
-          path: github-stats-tool
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
-      - name: Install dependencies
-        run: pip install -r github-stats-tool/requirements.txt
-
-      - name: Generate stats SVGs
+      - name: Generate overview.svg and languages.svg (Public, Private & Orgs)
         env:
-          ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
-          GITHUB_ACTOR: ${{ github.repository_owner }}
-          EXCLUDED_LANGS: HTML,CSS,TeX,Makefile
+          GH_TOKEN: ${{ secrets.ACCESS_TOKEN }}
+          GH_USER: ${{ github.repository_owner }}
+          EXCLUDED_LANGS: HTML,CSS,TeX,Makefile,Shell
         run: |
-          python3 github-stats-tool/generate_images.py
-          rm -rf generated
-          cp -r github-stats-tool/generated ./generated
-          rm -rf github-stats-tool
+          mkdir -p generated
+          python3 - <<'EOF'
+          import json
+          import os
+          import urllib.request
+          import urllib.parse
+          import html
+
+          token = os.environ["GH_TOKEN"]
+          username = os.environ["GH_USER"]
+          excluded = {x.strip().lower() for x in os.environ.get("EXCLUDED_LANGS", "").split(",") if x.strip()}
+
+          headers = {
+              "Authorization": f"Bearer {token}",
+              "Accept": "application/vnd.github+json",
+              "User-Agent": "dave-vermeulen-telemetry",
+          }
+
+          def api_get(url):
+              req = urllib.request.Request(url, headers=headers)
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  return json.loads(resp.read().decode("utf-8"))
+
+          def graphql(query, variables):
+              payload = json.dumps({"query": query, "variables": variables}).encode("utf-8")
+              req = urllib.request.Request("https://api.github.com/graphql", data=payload, headers=headers, method="POST")
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  return json.loads(resp.read().decode("utf-8"))
+
+          # Fetch all accessible repos (owner + org + collaborator)
+          repos = []
+          page = 1
+          while True:
+              url = f"https://api.github.com/user/repos?per_page=100&page={page}&affiliation=owner,collaborator,organization_member"
+              batch = api_get(url)
+              if not batch:
+                  break
+              repos.extend(batch)
+              if len(batch) < 100:
+                  break
+              page += 1
+
+          stars = 0
+          forks = 0
+          lang_bytes = {}
+
+          for r in repos:
+              if r.get("fork"):
+                  continue
+              stars += r.get("stargazers_count", 0)
+              forks += r.get("forks_count", 0)
+              lang_url = r.get("languages_url")
+              if lang_url:
+                  try:
+                      ldata = api_get(lang_url)
+                      for lang, b in ldata.items():
+                          if lang.lower() not in excluded:
+                              lang_bytes[lang] = lang_bytes.get(lang, 0) + b
+                  except Exception:
+                      pass
+
+          # Fetch contribution summary via GraphQL
+          gql = """
+          query($login: String!) {
+            user(login: $login) {
+              contributionsCollection {
+                totalCommitContributions
+                restrictedContributionsCount
+                totalPullRequestContributions
+                totalIssueContributions
+                totalRepositoryContributions
+              }
+              repositoriesContributedTo(first: 1, contributionTypes: [COMMIT, PULL_REQUEST, ISSUE]) {
+                totalCount
+              }
+            }
+          }
+          """
+          gql_res = graphql(gql, {"login": username})
+          cc = (((gql_res.get("data") or {}).get("user") or {}).get("contributionsCollection")) or {}
+          commits = (cc.get("totalCommitContributions") or 0) + (cc.get("restrictedContributionsCount") or 0)
+          prs = cc.get("totalPullRequestContributions") or 0
+          issues = cc.get("totalIssueContributions") or 0
+          contributed_repos = ((((gql_res.get("data") or {}).get("user") or {}).get("repositoriesContributedTo")) or {}).get("totalCount") or 0
+
+          # Build overview.svg
+          overview_rows = [
+              ("Total Contributions (incl. Private/Org)", f"{commits:,}"),
+              ("Pull Requests", f"{prs:,}"),
+              ("Issues", f"{issues:,}"),
+              ("Contributed Repositories", f"{contributed_repos:,}"),
+              ("Owned Non-Fork Repos", f"{sum(1 for r in repos if not r.get('fork') and ((r.get('owner') or {}).get('login') or '').lower() == username.lower()):,}"),
+              ("Stars Earned", f"{stars:,}"),
+          ]
+
+          y = 66
+          row_svg = []
+          for label, val in overview_rows:
+              row_svg.append(
+                  f'<text x="24" y="{y}" fill="#94A3B8" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">{html.escape(label)}</text>'
+                  f'<text x="416" y="{y}" text-anchor="end" fill="#E2E8F0" font-weight="600" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">{html.escape(val)}</text>'
+              )
+              y += 28
+
+          overview_svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="440" height="245" viewBox="0 0 440 245">
+            <rect width="440" height="245" rx="10" fill="#0F172A" stroke="#1E293B" stroke-width="1.5"/>
+            <text x="24" y="34" fill="#38BDF8" font-weight="700" font-size="15" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif">{html.escape(username)} — GitHub Telemetry</text>
+            {''.join(row_svg)}
+          </svg>"""
+
+          with open("generated/overview.svg", "w", encoding="utf-8") as f:
+              f.write(overview_svg)
+
+          # Build languages.svg
+          total_b = sum(lang_bytes.values()) or 1
+          top_langs = sorted(lang_bytes.items(), key=lambda x: x[1], reverse=True)[:6]
+          palette = ["#38BDF8", "#34D399", "#FBBF24", "#A78BFA", "#F472B6", "#FB923C"]
+
+          bar_x = 24
+          bar_y = 54
+          bar_w = 392
+          bar_h = 12
+          segments = []
+          cursor_x = bar_x
+          for idx, (_, b) in enumerate(top_langs):
+              w = max(4, round((b / total_b) * bar_w)) if idx < len(top_langs) - 1 else max(4, (bar_x + bar_w) - cursor_x)
+              color = palette[idx % len(palette)]
+              segments.append(f'<rect x="{cursor_x}" y="{bar_y}" width="{w}" height="{bar_h}" rx="3" fill="{color}"/>')
+              cursor_x += w
+
+          legend_items = []
+          ly = 92
+          for idx, (lang, b) in enumerate(top_langs):
+              pct = (b / total_b) * 100
+              color = palette[idx % len(palette)]
+              col_x = 24 if idx % 2 == 0 else 224
+              row_y = ly + (idx // 2) * 34
+              legend_items.append(
+                  f'<circle cx="{col_x + 6}" cy="{row_y - 4}" r="5" fill="{color}"/>'
+                  f'<text x="{col_x + 18}" y="{row_y}" fill="#E2E8F0" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">{html.escape(lang)}</text>'
+                  f'<text x="{col_x + 190}" y="{row_y}" text-anchor="end" fill="#94A3B8" font-size="12" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">{pct:.1f}%</text>'
+              )
+
+          langs_svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="440" height="245" viewBox="0 0 440 245">
+            <rect width="440" height="245" rx="10" fill="#0F172A" stroke="#1E293B" stroke-width="1.5"/>
+            <text x="24" y="34" fill="#38BDF8" font-weight="700" font-size="15" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif">Top Languages (Public, Private &amp; Org)</text>
+            <rect x="{bar_x}" y="{bar_y}" width="{bar_w}" height="{bar_h}" rx="3" fill="#1E293B"/>
+            {''.join(segments)}
+            {''.join(legend_items)}
+          </svg>"""
+
+          with open("generated/languages.svg", "w", encoding="utf-8") as f:
+              f.write(langs_svg)
+          EOF
 
       - name: Commit and push updated SVGs
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add generated/
+          git add generated/overview.svg generated/languages.svg
           if ! git diff --cached --quiet; then
             git commit -m "chore: update GitHub telemetry SVGs"
             git push
