@@ -1,0 +1,24 @@
+name: Update GitHub Telemetry SVGs
+
+on:
+  schedule:
+    - cron: "0 4 * * *" # Runs daily at 04:00 UTC
+  workflow_dispatch: # Allows manual trigger anytime from the Actions tab
+
+permissions:
+  contents: write
+
+jobs:
+  build-stats:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout profile repository
+        uses: actions/checkout@v4
+
+      - name: Generate dark & light stats and top-language SVGs
+        uses: jstrieb/github-stats@v2
+        with:
+          username: Dave-Vermeulen
+          token: ${{ secrets.GITHUB_TOKEN }}
+          output_dir: profile
+          # Adjust themes/colors if supported by your action version or generate separate assets
