@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Generate GitHub Stats (Public, Private & Org Repos)
-        uses: jstrieb/github-stats@v2
+        uses: jstrieb/github-stats@master
         with:
           GITHUB_TOKEN: ${{ secrets.ACCESS_TOKEN }}
           EXCLUDED_LANGS: HTML,CSS,TeX,Makefile
