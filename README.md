@@ -78,7 +78,8 @@ When I’m not shipping, I’m on a mountain trail clearing my head—or writing
 ### 📈 Telemetry
 
 <div align="center">
-  <img src="https://raw.githubusercontent.com/Dave-Vermeulen/Dave-Vermeulen/main/metrics.overview.svg" alt="GitHub Telemetry Overview" width="100%" />
+  <img src="https://raw.githubusercontent.com/Dave-Vermeulen/Dave-Vermeulen/main/generated/overview.svg" alt="GitHub Telemetry Overview" width="440" />
+  <img src="https://raw.githubusercontent.com/Dave-Vermeulen/Dave-Vermeulen/main/generated/languages.svg" alt="Top Languages" width="440" />
 </div>
 
 ---
