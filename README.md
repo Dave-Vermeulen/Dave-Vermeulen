@@ -63,10 +63,8 @@ Technical product & delivery lead, full-stack builder, and QA automation archite
 ### 📈 Telemetry
 
 <div align="center">
-  <img height="165" src="https://github-readme-stats.vercel.app/api?username=Dave-Vermeulen&show_icons=true&hide_border=true&bg_color=00000000&title_color=38BDF8&icon_color=38BDF8&text_color=94A3B8" alt="GitHub Stats" />
-  <img height="165" src="https://github-readme-stats.vercel.app/api/top-langs/?username=Dave-Vermeulen&layout=compact&hide_border=true&bg_color=00000000&title_color=38BDF8&text_color=94A3B8" alt="Top Languages" />
+  <img src="https://raw.githubusercontent.com/Dave-Vermeulen/Dave-Vermeulen/main/metrics.overview.svg" alt="GitHub Telemetry Overview" width="100%" />
 </div>
-
 ---
 
 <div align="center">
